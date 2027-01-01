@@ -146,7 +146,7 @@ To ensure institutional compliance, Department Admins cannot publish directly to
 
 6. Start the API Server:
    ```bash
-   php artisan serve --host 127.0.0.1 --port 8000
+   
    ```
    API will be accessible at: `http://127.0.0.1:8000/api/v1`
 
@@ -186,7 +186,7 @@ To ensure institutional compliance, Department Admins cannot publish directly to
 
 | Role | Email | Password | Assigned Scope |
 | :--- | :--- | :--- | :--- |
-| **Super Admin** | `super@akal.ac.in` | `Akal@123` | Full University Oversight, User Management, Content Approvals, System Config |
+| **Super Admin** | `dipanshu150206@gmail.com` | `Akal@123` | Full University Oversight, User Management, Content Approvals, System Config |
 | **Department Admin** | `deptadmin@akal.ac.in` | `Akal@123` | Computer Science & Engineering (Profile, Sections, Modules, Submissions) |
 
 ---
@@ -237,9 +237,12 @@ To ensure institutional compliance, Department Admins cannot publish directly to
 - `GET /public/departments/{slug}/uploaded-gallery` — Published uploaded photos
 
 ### Authentication (`/api/v1/auth`)
-- `POST /auth/login` — Issue Sanctum API token
+- `POST /auth/login` — Admin accounts are emailed a 6-digit OTP; other roles receive a Sanctum token
 - `POST /auth/logout` — Revoke token
-- `POST /auth/register` — Super admin staff account registration
+- `POST /auth/register` — Create an account; admin roles must verify their emailed OTP before receiving an access token
+- `POST /auth/two-factor/verify` — Verify the emailed OTP and issue the Sanctum token
+
+Email OTP is required on every login for department admins and super admins. Codes expire after 5 minutes, are stored as hashes, and allow up to 5 verification attempts. Configure `MAIL_*` SMTP values in `backend/.env` before using admin login. For Gmail, use an app password as `MAIL_PASSWORD`; never commit SMTP credentials. Run `php artisan config:clear` after changing mail settings.
 
 ### Administrative Endpoints (`/api/v1/admin`)
 - `GET /admin/stats` — University KPIs and metrics
@@ -300,5 +303,5 @@ To ensure institutional compliance, Department Admins cannot publish directly to
 ---
 
 ## 📄 License & Attribution
-
+php artisan serve --host 127.0.0.1 --port 8000
 Designed and developed for **Akal University** ([auts.ac.in](https://auts.ac.in/)). All institutional branding, emblems, and visual specifications are property of Akal University. Source code distributed under the MIT License.

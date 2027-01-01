@@ -207,7 +207,7 @@
 .faculty-group-header h2::after {
   content: '';
   position: absolute;
-  bottom: -14px;
+  bottom: 0;
   left: 0;
   width: 45px;
   height: 3px;
@@ -1299,6 +1299,16 @@
   line-height: 1.15;
   color: #FFFFFF;
 }
+.dept-hero-tagline {
+  position: relative;
+  z-index: 2;
+  max-width: 740px;
+  margin: 0 0 10px;
+  color: #E2E8F0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.5;
+}
 .dept-hero-subtitle {
   font-size: 17px;
   color: #E2E8F0;
@@ -1528,6 +1538,46 @@
   color: #64748B;
   margin-top: 6px;
   display: block;
+}
+
+.faculty-public-specialization,
+.programme-eligibility,
+.facility-incharge,
+.achievement-recipient,
+.achievement-awarded-by,
+.publication-doi {
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.faculty-public-email {
+  color: var(--akal-blue);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.programme-eligibility,
+.achievement-recipient,
+.achievement-awarded-by,
+.publication-doi {
+  margin: 8px 0 0;
+}
+
+.facility-incharge {
+  margin-top: 8px;
+}
+
+.notice-important-label {
+  align-self: flex-start;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #FEF3C7;
+  color: #92400E;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 /* Publications */

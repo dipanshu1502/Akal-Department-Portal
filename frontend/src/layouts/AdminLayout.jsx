@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { NavLink, useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { NavLink, useNavigate, Link, Outlet } from 'react-router-dom';
+import '../styles/admin.css';
 import {
   LayoutDashboard,
   Building2,
@@ -23,39 +24,84 @@ import {
   Menu,
   X,
 } from 'lucide-react';
-import { getCurrentUser, logoutUser, getRevisions, getPendingMedia } from '../services/api';
+import { getCurrentUser, logoutUser, getRevisions } from '../services/api';
+
+function readStoredUser() {
+  try {
+    const raw = localStorage.getItem('akal_portal_user');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function AdminLayout({ children }) {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(readStoredUser);
   const [pendingCount, setPendingCount] = useState(0);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const lastPendingFetchRef = useRef(0);
 
   useEffect(() => {
     const token = localStorage.getItem('akal_portal_token');
     if (!token) {
-      navigate('/admin/login');
-      return;
+      navigate('/admin/login', { replace: true });
+      return undefined;
     }
 
+    let cancelled = false;
     getCurrentUser()
       .then((u) => {
+        if (cancelled) return;
         setUser(u);
-        if (u.role === 'super_admin') {
-          Promise.all([getRevisions({ status: 'pending' }), getPendingMedia()])
-            .then(([revisions, media]) => {
-              const revisionList = Array.isArray(revisions) ? revisions : revisions?.data ?? [];
-              const mediaList = Array.isArray(media) ? media : media?.data ?? [];
-              setPendingCount(revisionList.length + mediaList.length);
-            })
-            .catch(() => {});
+        try {
+          localStorage.setItem('akal_portal_user', JSON.stringify(u));
+        } catch {
+          // ignore storage quota errors
         }
       })
       .catch(() => {
+        if (cancelled) return;
         localStorage.removeItem('akal_portal_token');
-        navigate('/admin/login');
+        localStorage.removeItem('akal_portal_user');
+        navigate('/admin/login', { replace: true });
       });
+
+    return () => {
+      cancelled = true;
+    };
   }, [navigate]);
+
+  useEffect(() => {
+    if (user?.role !== 'super_admin') return undefined;
+
+    let cancelled = false;
+    const fetchPendingCount = () => {
+      lastPendingFetchRef.current = Date.now();
+      getRevisions({ status: 'pending' })
+        .then((revisions) => {
+          if (cancelled) return;
+          const revisionList = Array.isArray(revisions) ? revisions : revisions?.data ?? [];
+          setPendingCount(revisionList.length);
+        })
+        .catch(() => {});
+    };
+
+    const handleFocus = () => {
+      if (Date.now() - lastPendingFetchRef.current > 15000) {
+        fetchPendingCount();
+      }
+    };
+
+    fetchPendingCount();
+    window.addEventListener('approval-queue-updated', fetchPendingCount);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('approval-queue-updated', fetchPendingCount);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [user?.role]);
 
   const handleLogout = async () => {
     await logoutUser();
@@ -246,7 +292,7 @@ export default function AdminLayout({ children }) {
         </header>
 
         <main className="admin-content-body">
-          {children}
+          {children ?? <Outlet />}
         </main>
       </div>
     </div>

@@ -80,7 +80,12 @@ class PublicDepartmentController extends Controller
                 $q->orderBy('year', 'desc');
             },
             'notices' => function ($q) {
-                $q->where('is_active', true)->orderBy('publish_date', 'desc');
+                $q->where('is_active', true)
+                    ->where(function ($query) {
+                        $query->whereNull('expiry_date')
+                            ->orWhereDate('expiry_date', '>=', today());
+                    })
+                    ->orderBy('publish_date', 'desc');
             },
             'galleries' => function ($q) {
                 $q->orderBy('display_order');
@@ -207,7 +212,14 @@ class PublicDepartmentController extends Controller
     public function notices(string $slug)
     {
         $department = Department::where('slug', $slug)->firstOrFail();
-        $data = $department->notices()->where('is_active', true)->orderBy('publish_date', 'desc')->get();
+        $data = $department->notices()
+            ->where('is_active', true)
+            ->where(function ($query) {
+                $query->whereNull('expiry_date')
+                    ->orWhereDate('expiry_date', '>=', today());
+            })
+            ->orderBy('publish_date', 'desc')
+            ->get();
         return response()->json([
             'data' => $this->sanitizeMediaReferences($data->toArray(), $this->mediaPathMap(request(), [$department->id])),
         ]);

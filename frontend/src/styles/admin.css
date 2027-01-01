@@ -1072,6 +1072,140 @@
   pointer-events: none;
 }
 
+.forgot-password-link {
+  display: block;
+  margin: 8px 0 0 auto;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--akal-blue);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.forgot-password-link:hover {
+  text-decoration: underline;
+}
+
+.login-alert,
+.login-success {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.login-alert {
+  color: #991B1B;
+  background: #FEE2E2;
+  border: 1px solid #FECACA;
+}
+
+.login-success {
+  color: #166534;
+  background: #DCFCE7;
+  border: 1px solid #BBF7D0;
+}
+
+.login-submit-btn,
+.login-demo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.login-submit-btn {
+  width: 100%;
+  min-height: 44px;
+}
+
+.login-demo {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #E2E8F0;
+  text-align: center;
+}
+
+.login-demo-label {
+  display: block;
+  margin-bottom: 8px;
+  color: #64748B;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.login-demo-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.login-demo-btn {
+  min-height: 36px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.login-footer {
+  margin-top: 20px;
+  text-align: center;
+}
+
+.login-return-link {
+  color: #64748B;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.login-return-link:hover {
+  color: var(--akal-blue);
+  text-decoration: underline;
+}
+
+.password-reset-panel h3 {
+  margin: 0 0 8px;
+  color: var(--akal-petrol);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.password-reset-panel > p,
+.password-reset-panel .login-form > p {
+  color: #64748B;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.two-factor-panel h3 {
+  margin: 0 0 8px;
+  color: var(--akal-petrol);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.two-factor-panel > p {
+  color: #64748B;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.two-factor-back {
+  display: block;
+  margin: 16px auto 0;
+  padding: 4px;
+  color: #64748B;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-size: 13px;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   .admin-top-header {

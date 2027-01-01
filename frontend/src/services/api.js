@@ -8,26 +8,67 @@ export const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('akal_portal_token');
-  if (token) {
+  if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
 
-// --- Public Endpoints ---
+// --- Public Endpoints (with in-flight deduplication & short TTL cache) ---
+const PUBLIC_CACHE_TTL_MS = 60 * 1000;
+const publicCache = new Map();
+const publicInFlight = new Map();
+
+function cachedPublicGet(key, fetcher, ttlMs = PUBLIC_CACHE_TTL_MS) {
+  const cached = publicCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) {
+    return Promise.resolve(cached.value);
+  }
+
+  const existing = publicInFlight.get(key);
+  if (existing) {
+    return existing;
+  }
+
+  const promise = fetcher()
+    .then((result) => {
+      publicCache.set(key, { value: result, expiresAt: Date.now() + ttlMs });
+      return result;
+    })
+    .finally(() => {
+      publicInFlight.delete(key);
+    });
+
+  publicInFlight.set(key, promise);
+  return promise;
+}
+
+export function clearPublicCache() {
+  publicCache.clear();
+}
+
 export async function getPublicDepartments(params = {}) {
-  const { data } = await api.get('/public/departments', { params });
-  return data.data ?? data;
+  const hasParams = params && Object.keys(params).length > 0;
+  const key = hasParams ? `departments:${JSON.stringify(params)}` : 'departments';
+  return cachedPublicGet(key, async () => {
+    const { data } = await api.get('/public/departments', { params });
+    return data.data ?? data;
+  });
 }
 
 export async function getPublicFaculties() {
-  const { data } = await api.get('/public/faculties');
-  return data.data ?? data;
+  return cachedPublicGet('faculties', async () => {
+    const { data } = await api.get('/public/faculties');
+    return data.data ?? data;
+  });
 }
 
 export async function getPublicDepartment(slug) {
-  const { data } = await api.get(`/public/departments/${encodeURIComponent(slug)}`);
-  return data.data ?? data;
+  const key = `department:${slug}`;
+  return cachedPublicGet(key, async () => {
+    const { data } = await api.get(`/public/departments/${encodeURIComponent(slug)}`);
+    return data.data ?? data;
+  });
 }
 
 // --- Media Library ---
@@ -128,6 +169,8 @@ export async function downloadMedia(id) {
 
 // --- Auth Endpoints ---
 export async function loginUser(payload) {
+  localStorage.removeItem('akal_portal_token');
+  localStorage.removeItem('akal_portal_user');
   const { data } = await api.post('/auth/login', payload);
   const token = data?.data?.token;
   const user = data?.data?.user;
@@ -135,6 +178,28 @@ export async function loginUser(payload) {
     localStorage.setItem('akal_portal_token', token);
     localStorage.setItem('akal_portal_user', JSON.stringify(user));
   }
+  return data.data ?? data;
+}
+
+export async function verifyTwoFactorCode(challengeToken, code) {
+  const { data } = await api.post('/auth/two-factor/verify', { code }, {
+    headers: { Authorization: `Bearer ${challengeToken}` },
+  });
+  const session = data.data ?? data;
+  if (session.token) {
+    localStorage.setItem('akal_portal_token', session.token);
+    localStorage.setItem('akal_portal_user', JSON.stringify(session.user));
+  }
+  return session;
+}
+
+export async function requestPasswordReset(email) {
+  const { data } = await api.post('/auth/forgot-password', { email });
+  return data.data ?? data;
+}
+
+export async function resetPassword(payload) {
+  const { data } = await api.post('/auth/reset-password', payload);
   return data.data ?? data;
 }
 
@@ -175,7 +240,21 @@ export async function getAdminDepartment(id) {
 }
 
 export async function createDepartment(payload) {
-  const { data } = await api.post('/admin/departments', payload);
+  const { hero_image_file: heroImageFile, ...departmentPayload } = payload;
+  if (!heroImageFile) {
+    const { data } = await api.post('/admin/departments', departmentPayload);
+    return data.data ?? data;
+  }
+
+  const requestPayload = new FormData();
+  Object.entries(departmentPayload).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      requestPayload.append(key, typeof value === 'boolean' ? (value ? '1' : '0') : value);
+    }
+  });
+  requestPayload.append('hero_image_file', heroImageFile);
+
+  const { data } = await api.post('/admin/departments', requestPayload);
   return data.data ?? data;
 }
 

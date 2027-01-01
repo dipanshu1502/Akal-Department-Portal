@@ -67,8 +67,8 @@ class DepartmentSeeder extends Seeder
                 'faculty_id' => $faculties['engineering-technology']->id,
                 'name' => 'Computer Science & Engineering',
                 'code' => 'CSE',
-                'short_description' => 'Empowering future tech leaders in Artificial Intelligence, Cloud Computing, Cyber Security, and Software Engineering.',
-                'description' => 'The Department of Computer Science & Engineering at Akal University offers industry-aligned academic programmes grounded in rigorous theoretical computing and hands-on laboratory experiences. Our faculty actively engage in cutting-edge research in Machine Learning, Distributed Computing, and Natural Language Processing.',
+                'short_description' => 'Empowering future tech leaders in Artificial Intelligence, Cloud Computing, Cyber Security, and Software Engineering. Join one of the most vibrant computing faculties in North India, equipped with modern high-performance GPU clusters, cloud laboratories, and industry mentorship programs.',
+                'description' => 'Established with a vision to deliver world-class technical education, the Department of CSE is recognized for its academic rigor, experienced faculty, and industry-collaborated curriculum. We focus on preparing students to solve real-world problems through advanced computing.',
                 'hero_image' => 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=1400&q=80',
                 'logo' => null,
                 'official_email' => 'cse@auts.ac.in',
@@ -87,8 +87,8 @@ class DepartmentSeeder extends Seeder
                 'faculty_id' => $faculties['sciences']->id,
                 'name' => 'Department of Physics',
                 'code' => 'PHY',
-                'short_description' => 'Fostering deep scientific exploration from quantum mechanics and materials science to astrophysics.',
-                'description' => 'The Department of Physics provides an intellectually stimulating environment with modern research laboratories in condensed matter physics, spectroscopy, and nanoscience. Our students participate in national science forums and collaborate on funded research projects.',
+                'short_description' => 'Fostering deep scientific exploration from quantum mechanics and materials science to astrophysics. Our faculty and researchers are actively engaged in funded national research projects, offering students unmatched laboratory opportunities.',
+                'description' => 'The Department of Physics strives to impart high-quality education in physical sciences with strong emphasis on research orientation, analytical thinking, and scientific creativity.',
                 'hero_image' => 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?auto=format&fit=crop&w=1400&q=80',
                 'logo' => null,
                 'official_email' => 'physics@auts.ac.in',
@@ -164,9 +164,6 @@ class DepartmentSeeder extends Seeder
             [
                 'website_title' => 'Department of Computer Science & Engineering',
                 'tagline' => 'Transforming Curiosity into Code & Innovations',
-                'banner_title' => 'Where Innovation Meets Algorithmic Excellence',
-                'banner_text' => 'Join one of the most vibrant computing faculties in North India, equipped with modern high-performance GPU clusters, cloud laboratories, and industry mentorship programs.',
-                'about_text' => 'Established with a vision to deliver world-class technical education, the Department of CSE is recognized for its academic rigor, experienced faculty, and industry-collaborated curriculum. We focus on preparing students to solve real-world problems through advanced computing.',
                 'hod_name' => 'Dr. Upinder Kaur',
                 'hod_designation' => 'Professor & Head of Department',
                 'hod_message' => 'Welcome to the Department of Computer Science & Engineering at Akal University. We are committed to fostering academic excellence, innovation, and ethical leadership in the field of technology. Our students learn by doing, and our faculty work relentlessly to bring the best industry standards into our lecture halls and research laboratories.',
@@ -183,9 +180,6 @@ class DepartmentSeeder extends Seeder
             [
                 'website_title' => 'Department of Physics',
                 'tagline' => 'Exploring the Universe From Quarks to Galaxies',
-                'banner_title' => 'Pioneering Research in Material Sciences & Quantum Physics',
-                'banner_text' => 'Our faculty and researchers are actively engaged in funded national research projects, offering students unmatched laboratory opportunities.',
-                'about_text' => 'The Department of Physics strives to impart high-quality education in physical sciences with strong emphasis on research orientation, analytical thinking, and scientific creativity.',
                 'hod_name' => 'Dr. Sukhdeep Singh',
                 'hod_designation' => 'Associate Professor & Head',
                 'hod_message' => 'Physics is the foundational pillar of all scientific discovery. At Akal University, we provide students with hands-on exposure to advanced experimental techniques and computational modeling from the very first semester.',
@@ -681,7 +675,7 @@ class DepartmentSeeder extends Seeder
 
         // 14. Seed Content Revisions (to demonstrate Approval & Workflow)
         ContentRevision::where('department_id', $deptCse->id)->delete();
-        $superAdmin = User::where('email', 'super@akal.ac.in')->first();
+        $superAdmin = User::where('email', 'dipanshu150206@gmail.com')->first();
 
         // A pending revision submitted by Department Admin
         ContentRevision::create([

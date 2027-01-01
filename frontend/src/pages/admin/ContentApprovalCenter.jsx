@@ -20,7 +20,12 @@ import {
   approveMedia,
   rejectMedia,
   publishMedia,
+  clearPublicCache,
 } from '../../services/api';
+
+const notifyApprovalQueueUpdated = () => {
+  window.dispatchEvent(new Event('approval-queue-updated'));
+};
 
 export default function ContentApprovalCenter() {
   const [revisions, setRevisions] = useState([]);
@@ -62,7 +67,9 @@ export default function ContentApprovalCenter() {
     setActionLoading(true);
     try {
       await approveRevision(rev.id, 'Approved by Super Admin.');
+      clearPublicCache();
       setSelectedRevision(null);
+      notifyApprovalQueueUpdated();
       fetchRevisions();
     } catch (err) {
       alert(err.response?.data?.message || 'Error approving revision');
@@ -84,6 +91,7 @@ export default function ContentApprovalCenter() {
       setShowRejectForm(false);
       setSelectedRevision(null);
       setRejectComments('');
+      notifyApprovalQueueUpdated();
       fetchRevisions();
     } catch (err) {
       alert(err.response?.data?.message || 'Error rejecting revision');
@@ -97,7 +105,9 @@ export default function ContentApprovalCenter() {
     setActionLoading(true);
     try {
       await publishRevision(rev.id);
+      clearPublicCache();
       setSelectedRevision(null);
+      notifyApprovalQueueUpdated();
       fetchRevisions();
     } catch (err) {
       alert(err.response?.data?.message || 'Error publishing revision');
@@ -117,9 +127,13 @@ export default function ContentApprovalCenter() {
         }
         await rejectMedia(selectedMedia.id, mediaComments.trim());
       }
-      if (action === 'publish') await publishMedia(selectedMedia.id);
+      if (action === 'publish') {
+        await publishMedia(selectedMedia.id);
+        clearPublicCache();
+      }
       setSelectedMedia(null);
       setMediaComments('');
+      notifyApprovalQueueUpdated();
       fetchRevisions();
     } catch (err) {
       alert(err.response?.data?.message || 'Unable to update media review.');

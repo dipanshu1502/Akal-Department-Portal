@@ -15,9 +15,56 @@
 
 @import './styles/au-system.css';
 @import './styles/tokens.css';
-@import './styles/university.css';
-@import './styles/department-public.css';
-@import './styles/admin.css';
+
+/* Lightweight utility & spinner primitives (replaces full Bootstrap CSS bundle) */
+.d-flex { display: flex !important; }
+.d-none { display: none !important; }
+.align-items-center { align-items: center !important; }
+.justify-content-center { justify-content: center !important; }
+
+@media (min-width: 576px) {
+  .d-sm-block { display: block !important; }
+}
+
+@media (min-width: 992px) {
+  .d-lg-none { display: none !important; }
+  .d-lg-inline-flex { display: inline-flex !important; }
+}
+
+@media (min-width: 1200px) {
+  .d-xl-inline-block { display: inline-block !important; }
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+@keyframes akal-spinner-border {
+  to { transform: rotate(360deg); }
+}
+
+.spinner-border {
+  display: inline-block;
+  width: 2rem;
+  height: 2rem;
+  vertical-align: -0.125em;
+  border: 0.25em solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: 0.75s linear infinite akal-spinner-border;
+}
+
+.text-primary {
+  color: var(--color-blue, #087bb5) !important;
+}
 
 /* Universal Resets and Smooth Rendering */
 *, *::before, *::after {

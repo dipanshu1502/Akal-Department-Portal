@@ -21,10 +21,21 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
+        'login_otp_hash',
+        'password_reset_otp_hash',
     ];
 
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'two_factor_secret' => 'encrypted',
+        'two_factor_enabled_at' => 'datetime',
+        'two_factor_recovery_codes' => 'encrypted:array',
+        'login_otp_expires_at' => 'datetime',
+        'login_otp_attempts' => 'integer',
+        'password_reset_otp_expires_at' => 'datetime',
+        'password_reset_attempts' => 'integer',
     ];
 
     public function isSuperAdmin(): bool

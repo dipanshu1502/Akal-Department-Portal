@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Menu, X, Shield, ArrowRight, ChevronDown, ChevronRight } from 'lucide-react';
+import { Menu, X, Shield, ChevronDown, ChevronRight } from 'lucide-react';
 import UniversityTopbar from './UniversityTopbar';
 import AkalLogo from './AkalLogo';
 import AnnouncementsTicker from './AnnouncementsTicker';
@@ -28,26 +28,44 @@ export default function UniversityHeader() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [faculties, setFaculties] = useState([]);
   const token = localStorage.getItem('akal_portal_token');
-  const user = JSON.parse(localStorage.getItem('akal_portal_user') || 'null');
+  const user = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem('akal_portal_user') || 'null');
+    } catch {
+      return null;
+    }
+  }, [token]);
 
   useEffect(() => {
+    let cancelled = false;
     getPublicFaculties()
       .then((data) => {
-        setFaculties(Array.isArray(data) ? data : data?.faculties ?? []);
+        if (!cancelled) {
+          setFaculties(Array.isArray(data) ? data : data?.faculties ?? []);
+        }
       })
-      .catch((error) => console.error('Unable to load faculties for navigation.', error));
+      .catch((error) => {
+        if (!cancelled) console.error('Unable to load faculties for navigation.', error);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const navigationFaculties = FACULTY_MENU_ITEMS.map((menuFaculty) => {
-    const faculty = faculties.find((item) => item.slug === menuFaculty.slug);
-    return {
-      ...faculty,
-      id: faculty?.id ?? menuFaculty.slug,
-      slug: menuFaculty.slug,
-      name: menuFaculty.name,
-      departments: faculty?.departments ?? [],
-    };
-  });
+  const navigationFaculties = useMemo(
+    () =>
+      FACULTY_MENU_ITEMS.map((menuFaculty) => {
+        const faculty = faculties.find((item) => item.slug === menuFaculty.slug);
+        return {
+          ...faculty,
+          id: faculty?.id ?? menuFaculty.slug,
+          slug: menuFaculty.slug,
+          name: menuFaculty.name,
+          departments: faculty?.departments ?? [],
+        };
+      }),
+    [faculties],
+  );
 
   const adminPath = user?.role === 'super_admin' ? '/admin/super' : user?.role === 'department_admin' ? '/admin/department' : '/admin/login';
 

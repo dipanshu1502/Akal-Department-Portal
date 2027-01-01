@@ -17,6 +17,7 @@ use App\Http\Controllers\ProgrammeController;
 use App\Http\Controllers\PublicationController;
 use App\Http\Controllers\PublicDepartmentController;
 use App\Http\Controllers\SystemSettingController;
+use App\Http\Controllers\TwoFactorAuthController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json([
@@ -26,9 +27,17 @@ Route::get('/health', fn () => response()->json([
 
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
-    Route::post('/login', [AuthController::class, 'login'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login');
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
     Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logout']);
 });
+
+Route::middleware(['auth:sanctum', 'two-factor.challenge', 'throttle:6,1'])
+    ->prefix('auth/two-factor')
+    ->group(function () {
+        Route::post('/verify', [TwoFactorAuthController::class, 'verify']);
+    });
 
 Route::prefix('public')->group(function () {
     Route::get('/departments', [PublicDepartmentController::class, 'index']);
@@ -44,7 +53,7 @@ Route::prefix('public')->group(function () {
     Route::get('/faculties', [PublicDepartmentController::class, 'faculties']);
 });
 
-Route::middleware('auth:sanctum')->prefix('admin')->group(function () {
+Route::middleware(['auth:sanctum', 'two-factor.verified'])->prefix('admin')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::get('/stats', [AdminDepartmentController::class, 'stats']);
 
@@ -155,6 +164,6 @@ Route::middleware('auth:sanctum')->prefix('admin')->group(function () {
 });
 
 // Backward compatibility alias for super-admin route
-Route::middleware('auth:sanctum')->prefix('super-admin')->group(function () {
+Route::middleware(['auth:sanctum', 'two-factor.verified'])->prefix('super-admin')->group(function () {
     Route::post('/departments/{department}/admins', [AdminDepartmentController::class, 'assignAdmin']);
 });

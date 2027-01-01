@@ -1,25 +1,36 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
   Mail,
   Phone,
   MapPin,
   GraduationCap,
-  Users,
   FlaskConical,
   Calendar,
-  FileText,
   Award,
-  Bell,
-  Camera,
-  ExternalLink,
   Download,
-  Clock,
-  Layers,
+  ExternalLink,
 } from "lucide-react";
 import { getPublicDepartment } from "../../services/api";
 import PageBreadcrumb from "../../components/university/PageBreadcrumb";
 import SectionRenderer from "../../components/page-builder/SectionRenderer";
+
+function getPublicationLink(publication) {
+  const link = publication.link?.trim();
+  if (link && /^https?:\/\//i.test(link)) return link;
+
+  const doi = publication.doi?.trim();
+  if (!doi) return "";
+  if (/^https?:\/\//i.test(doi)) return doi;
+
+  return `https://doi.org/${doi.replace(/^doi:\s*/i, "")}`;
+}
+
+function formatDate(value) {
+  if (!value) return "";
+  const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString();
+}
 
 export default function DepartmentDetailPage() {
   const { slug } = useParams();
@@ -28,18 +39,33 @@ export default function DepartmentDetailPage() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     getPublicDepartment(slug)
       .then((res) => {
+        if (cancelled) return;
         setData(res);
         setError(null);
       })
       .catch((err) => {
+        if (cancelled) return;
         console.error(err);
         setError(err.response?.status === 404 ? "Department not found" : "Unable to load department");
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [slug]);
+
+  const combinedGallery = useMemo(() => {
+    const galleries = data?.galleries ?? [];
+    const uploadedGallery = data?.uploaded_gallery ?? [];
+    return [...galleries.filter((image) => image.image_url), ...uploadedGallery];
+  }, [data]);
 
   if (loading) {
     return (
@@ -98,7 +124,8 @@ export default function DepartmentDetailPage() {
           <div className="dept-hero-content">
             <span className="dept-hero-kicker">{department.faculty?.name || "Academic Faculty"}</span>
             <h1>{department.name}</h1>
-            <p className="dept-hero-subtitle">{settings.tagline || department.short_description || ""}</p>
+            {settings.tagline && <p className="dept-hero-tagline">{settings.tagline}</p>}
+            {department.short_description && <p className="dept-hero-subtitle">{department.short_description}</p>}
           </div>
           <div className="dept-hero-meta">
             <span className="dept-chip"><GraduationCap size={14} /> {department.code || "CSE"}</span>
@@ -108,18 +135,25 @@ export default function DepartmentDetailPage() {
       </section>
 
       {/* About Section */}
-      {settings.about_text && (
+      {department.description && (
         <section className="dept-content-section" id="about">
           <div className="university-container">
             <div className="dept-about-grid">
               <div className="dept-about-text">
                 <span className="section-head-kicker">About Department</span>
                 <h2>{department.name}</h2>
-                <p className="dept-lead">{department.description || ""}</p>
-                <p>{settings.about_text}</p>
+                {department.description
+                  .split(/\r?\n\s*\r?\n/)
+                  .map((paragraph) => paragraph.trim())
+                  .filter(Boolean)
+                  .map((paragraph, index) => (
+                    <p className={index === 0 ? 'dept-lead' : undefined} key={`${index}-${paragraph}`}>
+                      {paragraph}
+                    </p>
+                  ))}
               </div>
               <div className="dept-about-image">
-                <img src={department.hero_image || defaultHero} alt={department.name} loading="lazy" />
+                <img src={department.hero_image || defaultHero} alt={department.name} loading="lazy" decoding="async" />
               </div>
             </div>
           </div>
@@ -167,7 +201,9 @@ export default function DepartmentDetailPage() {
                   <h3>{member.name}</h3>
                   <span>{member.designation}</span>
                   {member.qualification && <p>{member.qualification}</p>}
+                  {member.specialization && <p className="faculty-public-specialization">{member.specialization}</p>}
                   {member.bio && <p>{member.bio}</p>}
+                  {member.email && <a className="faculty-public-email" href={`mailto:${member.email}`}>{member.email}</a>}
                 </article>
               ))}
             </div>
@@ -196,6 +232,7 @@ export default function DepartmentDetailPage() {
                     <span>{prog.duration || ""}</span>
                     <span>{prog.intake || ""}</span>
                   </div>
+                  {prog.eligibility && <p className="programme-eligibility"><strong>Eligibility:</strong> {prog.eligibility}</p>}
                   {prog.syllabus_file && <a href={prog.syllabus_file} target="_blank" rel="noopener noreferrer" className="notice-download-btn"><Download size={14} /><span>View Syllabus</span></a>}
                 </div>
               ))}
@@ -221,6 +258,7 @@ export default function DepartmentDetailPage() {
                   <h3>{lab.name}</h3>
                   <p>{lab.description || ""}</p>
                   <span className="facility-equip">{lab.equipment || ""}</span>
+                  {lab.incharge_name && <span className="facility-incharge"><strong>Faculty Incharge:</strong> {lab.incharge_name}</span>}
                 </div>
               ))}
             </div>
@@ -274,7 +312,9 @@ export default function DepartmentDetailPage() {
                   <div className="ach-icon"><Award size={20} /></div>
                   <h3>{ach.title}</h3>
                   <p>{ach.description || ""}</p>
-                  <span className="ach-year">{ach.year || ""}</span>
+                  {ach.recipient_name && <p className="achievement-recipient"><strong>Recipient:</strong> {ach.recipient_name}</p>}
+                  {ach.award_by && <p className="achievement-awarded-by"><strong>Awarded by:</strong> {ach.award_by}</p>}
+                  {ach.achievement_date && <span className="ach-year">{formatDate(ach.achievement_date)}</span>}
                   {ach.certificate_url && <a href={ach.certificate_url} target="_blank" rel="noopener noreferrer" className="notice-download-btn"><Download size={14} /><span>Certificate</span></a>}
                 </div>
               ))}
@@ -297,12 +337,14 @@ export default function DepartmentDetailPage() {
                 <div key={pub.id} className="publication-item">
                   <h4>{pub.title}</h4>
                   <p className="pub-authors">{pub.authors || ""}</p>
-                  {(pub.journal || pub.year) && (
+                  {(pub.journal_conference || pub.year) && (
                     <div className="publication-meta">
-                      {pub.journal && <span className="pub-journal">{pub.journal}</span>}
+                      {pub.journal_conference && <span className="pub-journal">{pub.journal_conference}</span>}
                       {pub.year && <span className="pub-year">{pub.year}</span>}
                     </div>
                   )}
+                  {pub.doi && <p className="publication-doi"><strong>DOI:</strong> {pub.doi}</p>}
+                  {getPublicationLink(pub) && <a href={getPublicationLink(pub)} target="_blank" rel="noopener noreferrer" className="notice-download-btn"><ExternalLink size={14} /><span>View Online</span></a>}
                   {pub.document_file && <a href={pub.document_file} target="_blank" rel="noopener noreferrer" className="notice-download-btn"><Download size={14} /><span>View Publication</span></a>}
                 </div>
               ))}
@@ -323,11 +365,13 @@ export default function DepartmentDetailPage() {
             <div className="department-cards-grid">
               {notices.map((nt) => (
                 <div key={nt.id} className="notice-card">
+                  {nt.is_important && <span className="notice-important-label">Important Notice</span>}
                   <h4>{nt.title}</h4>
                   <p>{nt.description || ""}</p>
                   <div className="notice-meta">
                     <span>Published: {new Date(nt.publish_date).toLocaleDateString()}</span>
                     <span>Category: {nt.category}</span>
+                    {nt.expiry_date && <span>Expires: {new Date(nt.expiry_date).toLocaleDateString()}</span>}
                   </div>
                   {nt.file_url && (
                     <a href={nt.file_url} target="_blank" rel="noopener noreferrer" className="notice-download-btn">
@@ -370,7 +414,7 @@ export default function DepartmentDetailPage() {
       )}
 
       {/* Photo Gallery */}
-      {(galleries.some((image) => image.image_url) || uploaded_gallery.length > 0) && (
+      {combinedGallery.length > 0 && (
         <section className="dept-content-section" id="gallery">
           <div className="university-container">
             <div className="section-head">
@@ -379,10 +423,10 @@ export default function DepartmentDetailPage() {
               <p>Snapshots of laboratories, seminars, workshops, and campus activities.</p>
             </div>
             <div className="gallery-grid-box">
-              {[...galleries.filter((image) => image.image_url), ...uploaded_gallery].map((img) => (
+              {combinedGallery.map((img) => (
                 <div key={img.id} className="gallery-thumbnail-card">
                 <a href={img.url || img.image_url} target="_blank" rel="noopener noreferrer" aria-label={`View ${img.title || "department photo"}`}>
-                  <img src={img.url || img.image_url} alt={img.alt_text || img.title || "Department Gallery"} loading="lazy" />
+                  <img src={img.url || img.image_url} alt={img.alt_text || img.title || "Department Gallery"} loading="lazy" decoding="async" />
                 </a>
                   {(img.caption || img.title) && (
                     <div className="gallery-caption-overlay">{img.caption || img.title}</div>

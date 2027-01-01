@@ -14,9 +14,9 @@ export default function DepartmentProfilePage() {
   const [settings, setSettings] = useState({
     website_title: '',
     tagline: '',
-    banner_title: '',
-    banner_text: '',
-    about_text: '',
+    short_description: '',
+    hero_image: '',
+    description: '',
     hod_name: '',
     hod_designation: '',
     hod_message: '',
@@ -31,8 +31,15 @@ export default function DepartmentProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [submittingReview, setSubmittingReview] = useState(false);
-  const [pendingReview, setPendingReview] = useState(false);
+  const [submittedSettings, setSubmittedSettings] = useState(null);
   const [message, setMessage] = useState(null);
+  const [isSuperAdmin] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('akal_portal_user') || '{}').role === 'super_admin';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     getAdminDepartments()
@@ -51,16 +58,17 @@ export default function DepartmentProfilePage() {
     if (!selectedDeptId) return;
 
     setLoading(true);
-    setPendingReview(false);
+    setSubmittedSettings(null);
     getDepartmentSettings(selectedDeptId)
       .then((res) => {
         const data = res?.settings || res || {};
+        const department = departments.find((item) => String(item.id) === String(selectedDeptId));
         setSettings({
           website_title: data.website_title || '',
           tagline: data.tagline || '',
-          banner_title: data.banner_title || '',
-          banner_text: data.banner_text || '',
-          about_text: data.about_text || '',
+          short_description: department?.short_description || '',
+          hero_image: department?.hero_image || '',
+          description: department?.description || '',
           hod_name: data.hod_name || '',
           hod_designation: data.hod_designation || '',
           hod_message: data.hod_message || '',
@@ -77,7 +85,6 @@ export default function DepartmentProfilePage() {
   }, [selectedDeptId]);
 
   const handleField = (key, val) => {
-    setPendingReview(false);
     setSettings((prev) => ({ ...prev, [key]: val }));
   };
 
@@ -98,7 +105,10 @@ export default function DepartmentProfilePage() {
   };
 
   const handleSubmitForReview = async () => {
-    if (submittingReview || pendingReview || !selectedDeptId) return;
+    const submittedPayload = { ...settings };
+    const unchangedSinceSubmission = submittedSettings
+      && JSON.stringify(submittedPayload) === JSON.stringify(submittedSettings);
+    if (submittingReview || unchangedSinceSubmission || !selectedDeptId) return;
     setSubmittingReview(true);
     setMessage(null);
 
@@ -107,10 +117,10 @@ export default function DepartmentProfilePage() {
         department_id: Number(selectedDeptId),
         model_type: 'settings',
         title: `Profile & Settings Update for ${activeDept?.name || 'Department'}`,
-        payload: settings,
+        payload: submittedPayload,
         status: 'pending',
       });
-      setPendingReview(true);
+      setSubmittedSettings(submittedPayload);
       setMessage({ type: 'success', text: 'Settings submitted to Super Admin for approval review!' });
       setTimeout(() => setMessage(null), 4000);
     } catch (err) {
@@ -121,6 +131,8 @@ export default function DepartmentProfilePage() {
   };
 
   const activeDept = departments.find((d) => String(d.id) === String(selectedDeptId));
+  const reviewAlreadySubmitted = submittedSettings
+    && JSON.stringify(settings) === JSON.stringify(submittedSettings);
 
   return (
     <div>
@@ -154,7 +166,12 @@ export default function DepartmentProfilePage() {
         <div className="panel-header-bar">
           <div>
             <h2>{activeDept?.name || 'Department Settings'}</h2>
-            <p>Customize banner headlines, HOD remarks, and verified contact details.</p>
+            <p>Update shared department text, HOD details, and verified contact information.</p>
+            <p>
+              {isSuperAdmin
+                ? 'Super Admin direct saves apply immediately. Department Admin changes require approval.'
+                : 'Changes go live only after Super Admin approval.'}
+            </p>
           </div>
           {activeDept?.slug && (
             <a
@@ -191,44 +208,44 @@ export default function DepartmentProfilePage() {
             1. Hero Banner & Tagline
           </h3>
 
-          <div className="form-row-2col">
-            <div className="form-group-admin">
-              <label>Banner Headline</label>
-              <input
-                type="text"
-                value={settings.banner_title}
-                onChange={(e) => handleField('banner_title', e.target.value)}
-                placeholder="e.g. Department of Computer Science & Engineering"
-              />
-            </div>
-
-            <div className="form-group-admin">
-              <label>Department Tagline</label>
-              <input
-                type="text"
-                value={settings.tagline}
-                onChange={(e) => handleField('tagline', e.target.value)}
-                placeholder="e.g. Where Innovation Meets Algorithmic Excellence"
-              />
-            </div>
-          </div>
-
           <div className="form-group-admin">
-            <label>Banner Narrative Sub-text</label>
-            <textarea
-              rows={2}
-              value={settings.banner_text}
-              onChange={(e) => handleField('banner_text', e.target.value)}
-              placeholder="Highlighting facilities, admissions, or research focus..."
+            <label>Department Tagline</label>
+            <input
+              type="text"
+              value={settings.tagline}
+              onChange={(e) => handleField('tagline', e.target.value)}
+              placeholder="e.g. Where Innovation Meets Algorithmic Excellence"
             />
           </div>
 
           <div className="form-group-admin">
-            <label>Comprehensive About Department Text</label>
+            <label>Short Description / Banner Narrative Sub-text</label>
             <textarea
-              rows={4}
-              value={settings.about_text}
-              onChange={(e) => handleField('about_text', e.target.value)}
+              rows={3}
+              value={settings.short_description}
+              onChange={(e) => handleField('short_description', e.target.value)}
+              maxLength={1000}
+              placeholder="Shared text shown on department cards and the detail-page banner..."
+            />
+          </div>
+
+          <div className="form-group-admin">
+            <label>Hero Banner Image</label>
+            <MediaUploadField
+              departmentId={selectedDeptId}
+              mediaType="image"
+              value={settings.hero_image}
+              category="Homepage Banners"
+              onUploaded={(file) => handleField('hero_image', file.file_path)}
+            />
+          </div>
+
+          <div className="form-group-admin">
+            <label>Full Department Overview / About Department Text</label>
+            <textarea
+              rows={5}
+              value={settings.description}
+              onChange={(e) => handleField('description', e.target.value)}
               placeholder="Overview of curriculum, department vision, laboratory exposure..."
             />
           </div>
@@ -315,16 +332,18 @@ export default function DepartmentProfilePage() {
               type="button"
               className="btn-success"
               onClick={handleSubmitForReview}
-              disabled={saving || loading || submittingReview || pendingReview}
+              disabled={saving || loading || submittingReview || reviewAlreadySubmitted}
             >
               <Send size={15} />
-              <span>{submittingReview ? 'Submitting...' : pendingReview ? 'Submitted for Review' : 'Submit Changes for Review'}</span>
+              <span>{submittingReview ? 'Submitting...' : reviewAlreadySubmitted ? 'Submitted for Review' : 'Submit Changes for Review'}</span>
             </button>
 
-            <button type="submit" className="btn-primary" disabled={saving || loading}>
-              <Save size={15} />
-              <span>{saving ? 'Saving...' : 'Save Directly'}</span>
-            </button>
+            {isSuperAdmin && (
+              <button type="submit" className="btn-primary" disabled={saving || loading}>
+                <Save size={15} />
+                <span>{saving ? 'Saving...' : 'Save Directly'}</span>
+              </button>
+            )}
           </div>
         </form>
       </div>

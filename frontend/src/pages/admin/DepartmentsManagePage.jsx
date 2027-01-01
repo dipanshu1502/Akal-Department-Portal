@@ -58,6 +58,7 @@ export default function DepartmentsManagePage() {
 
   const [assignEmail, setAssignEmail] = useState('');
   const [saving, setSaving] = useState(false);
+  const [heroImageFile, setHeroImageFile] = useState(null);
 
   const refresh = () => {
     setLoading(true);
@@ -76,6 +77,7 @@ export default function DepartmentsManagePage() {
 
   const openCreateModal = () => {
     setActiveDept(null);
+    setHeroImageFile(null);
     setFormData({
       name: '',
       slug: '',
@@ -95,6 +97,7 @@ export default function DepartmentsManagePage() {
 
   const openEditModal = (dept) => {
     setActiveDept(dept);
+    setHeroImageFile(null);
     setFormData({
       name: dept.name,
       slug: dept.slug,
@@ -125,7 +128,7 @@ export default function DepartmentsManagePage() {
       if (activeDept?.id) {
         await updateDepartment(activeDept.id, formData);
       } else {
-        await createDepartment(formData);
+        await createDepartment({ ...formData, hero_image_file: heroImageFile });
       }
       setEditModalOpen(false);
       refresh();
@@ -398,17 +401,18 @@ export default function DepartmentsManagePage() {
                 </div>
 
                 <div className="form-group-admin">
-                  <label>Short Description (Tagline)</label>
-                  <input
-                    type="text"
+                  <label>Short Description / Banner Narrative Sub-text</label>
+                  <textarea
+                    rows={2}
                     value={formData.short_description}
                     onChange={(e) => setFormData({ ...formData, short_description: e.target.value })}
-                    placeholder="One-line summary for cards and search listings..."
+                    maxLength={1000}
+                    placeholder="Shared text shown on department cards and the detail-page banner..."
                   />
                 </div>
 
                 <div className="form-group-admin">
-                  <label>Full Department Overview / Description</label>
+                  <label>Full Department Overview / About Department Text</label>
                   <textarea
                     rows={4}
                     value={formData.description}
@@ -451,10 +455,20 @@ export default function DepartmentsManagePage() {
                   </div>
 
                   <div className="form-group-admin">
-                    <label>Department Hero Banner Image</label>
+                    <label>Hero Banner Image</label>
                     {activeDept
                       ? <MediaUploadField departmentId={activeDept.id} mediaType="image" value={formData.hero_image} category="Homepage Banners" onUploaded={(file) => setFormData((current) => ({ ...current, hero_image: file.file_path }))} />
-                      : <small>Save the department first, then edit it to upload its hero image.</small>}
+                      : (
+                        <>
+                          <input
+                            type="file"
+                            accept=".jpg,.jpeg,.png,.webp"
+                            onChange={(event) => setHeroImageFile(event.target.files?.[0] || null)}
+                          />
+                          {heroImageFile && <small>{heroImageFile.name} selected</small>}
+                          <small>JPG, PNG or WEBP · max 5 MB</small>
+                        </>
+                      )}
                   </div>
                 </div>
 

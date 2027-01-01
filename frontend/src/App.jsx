@@ -1,32 +1,42 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 
-// Layouts
-import PublicLayout from './layouts/PublicLayout';
-import AdminLayout from './layouts/AdminLayout';
+// Layouts (lazy-loaded so public visitors never download admin JS/CSS and vice versa)
+const PublicLayout = lazy(() => import('./layouts/PublicLayout'));
+const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
 
 // Public Pages
-import DepartmentsPage from './pages/public/DepartmentsPage';
-import DepartmentDetailPage from './pages/public/DepartmentDetailPage';
+const DepartmentsPage = lazy(() => import('./pages/public/DepartmentsPage'));
+const DepartmentDetailPage = lazy(() => import('./pages/public/DepartmentDetailPage'));
 
 // Admin Auth
-import AdminLoginPage from './pages/admin/AdminLoginPage';
+const AdminLoginPage = lazy(() => import('./pages/admin/AdminLoginPage'));
 
 // Super Admin Pages
-import SuperAdminDashboard from './pages/admin/SuperAdminDashboard';
-import DepartmentsManagePage from './pages/admin/DepartmentsManagePage';
-import ContentApprovalCenter from './pages/admin/ContentApprovalCenter';
-import UserManagementPage from './pages/admin/UserManagementPage';
-import ActivityLogsPage from './pages/admin/ActivityLogsPage';
-import SystemSettingsPage from './pages/admin/SystemSettingsPage';
+const SuperAdminDashboard = lazy(() => import('./pages/admin/SuperAdminDashboard'));
+const DepartmentsManagePage = lazy(() => import('./pages/admin/DepartmentsManagePage'));
+const ContentApprovalCenter = lazy(() => import('./pages/admin/ContentApprovalCenter'));
+const UserManagementPage = lazy(() => import('./pages/admin/UserManagementPage'));
+const ActivityLogsPage = lazy(() => import('./pages/admin/ActivityLogsPage'));
+const SystemSettingsPage = lazy(() => import('./pages/admin/SystemSettingsPage'));
 
 // Department Admin Pages
-import DepartmentAdminDashboard from './pages/admin/DepartmentAdminDashboard';
-import DepartmentProfilePage from './pages/admin/DepartmentProfilePage';
-import DepartmentSectionsManager from './pages/admin/DepartmentSectionsManager';
-import DepartmentModuleManagePage from './pages/admin/DepartmentModuleManagePage';
-import SubmissionHistoryPage from './pages/admin/SubmissionHistoryPage';
-import MediaLibraryPage from './pages/admin/MediaLibraryPage';
+const DepartmentAdminDashboard = lazy(() => import('./pages/admin/DepartmentAdminDashboard'));
+const DepartmentProfilePage = lazy(() => import('./pages/admin/DepartmentProfilePage'));
+const DepartmentSectionsManager = lazy(() => import('./pages/admin/DepartmentSectionsManager'));
+const DepartmentModuleManagePage = lazy(() => import('./pages/admin/DepartmentModuleManagePage'));
+const SubmissionHistoryPage = lazy(() => import('./pages/admin/SubmissionHistoryPage'));
+const MediaLibraryPage = lazy(() => import('./pages/admin/MediaLibraryPage'));
+
+function PageLoader() {
+  return (
+    <div className="d-flex align-items-center justify-content-center" style={{ minHeight: '60vh' }}>
+      <div className="spinner-border text-primary" role="status">
+        <span className="visually-hidden">Loading...</span>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Admin root redirect handler
@@ -55,160 +65,49 @@ function AdminRedirect() {
     }
   }, [navigate]);
 
-  return (
-    <div className="d-flex align-items-center justify-content-center" style={{ minHeight: '60vh' }}>
-      <div className="spinner-border text-primary" role="status">
-        <span className="visually-hidden">Loading...</span>
-      </div>
-    </div>
-  );
+  return <PageLoader />;
 }
 
 export default function App() {
   return (
-    <Routes>
-      {/* Public University Department Routes */}
-      <Route
-        path="/"
-        element={
-          <PublicLayout>
-            <DepartmentsPage />
-          </PublicLayout>
-        }
-      />
-      <Route
-        path="/departments"
-        element={
-          <PublicLayout>
-            <DepartmentsPage />
-          </PublicLayout>
-        }
-      />
-      <Route
-        path="/departments/:slug"
-        element={
-          <PublicLayout>
-            <DepartmentDetailPage />
-          </PublicLayout>
-        }
-      />
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        {/* Public University Department Routes */}
+        <Route element={<PublicLayout />}>
+          <Route path="/" element={<DepartmentsPage />} />
+          <Route path="/departments" element={<DepartmentsPage />} />
+          <Route path="/departments/:slug" element={<DepartmentDetailPage />} />
+        </Route>
 
-      {/* Admin Authentication */}
-      <Route path="/admin/login" element={<AdminLoginPage />} />
-      <Route path="/admin" element={<AdminRedirect />} />
+        {/* Admin Authentication */}
+        <Route path="/admin/login" element={<AdminLoginPage />} />
+        <Route path="/admin" element={<AdminRedirect />} />
 
-      {/* Super Admin Dashboard Routes */}
-      <Route
-        path="/admin/super"
-        element={
-          <AdminLayout>
-            <SuperAdminDashboard />
-          </AdminLayout>
-        }
-      />
-      <Route
-        path="/admin/super/departments"
-        element={
-          <AdminLayout>
-            <DepartmentsManagePage />
-          </AdminLayout>
-        }
-      />
-      <Route
-        path="/admin/super/approvals"
-        element={
-          <AdminLayout>
-            <ContentApprovalCenter />
-          </AdminLayout>
-        }
-      />
-      <Route
-        path="/admin/super/users"
-        element={
-          <AdminLayout>
-            <UserManagementPage />
-          </AdminLayout>
-        }
-      />
-      <Route
-        path="/admin/super/activity-logs"
-        element={
-          <AdminLayout>
-            <ActivityLogsPage />
-          </AdminLayout>
-        }
-      />
-      <Route
-        path="/admin/super/settings"
-        element={
-          <AdminLayout>
-            <SystemSettingsPage />
-          </AdminLayout>
-        }
-      />
+        {/* Admin Dashboard Routes (persistent AdminLayout) */}
+        <Route element={<AdminLayout />}>
+          {/* Super Admin */}
+          <Route path="/admin/super" element={<SuperAdminDashboard />} />
+          <Route path="/admin/super/departments" element={<DepartmentsManagePage />} />
+          <Route path="/admin/super/approvals" element={<ContentApprovalCenter />} />
+          <Route path="/admin/super/users" element={<UserManagementPage />} />
+          <Route path="/admin/super/activity-logs" element={<ActivityLogsPage />} />
+          <Route path="/admin/super/settings" element={<SystemSettingsPage />} />
 
-      <Route
-        path="/admin/media"
-        element={
-          <AdminLayout>
-            <MediaLibraryPage />
-          </AdminLayout>
-        }
-      />
+          {/* Shared Media Library */}
+          <Route path="/admin/media" element={<MediaLibraryPage />} />
 
-      {/* Department Admin Dashboard Routes */}
-      <Route
-        path="/admin/department"
-        element={
-          <AdminLayout>
-            <DepartmentAdminDashboard />
-          </AdminLayout>
-        }
-      />
-      <Route
-        path="/admin/department/profile"
-        element={
-          <AdminLayout>
-            <DepartmentProfilePage />
-          </AdminLayout>
-        }
-      />
-      <Route
-        path="/admin/department/sections"
-        element={
-          <AdminLayout>
-            <DepartmentSectionsManager />
-          </AdminLayout>
-        }
-      />
-      <Route
-        path="/admin/department/modules"
-        element={
-          <AdminLayout>
-            <DepartmentModuleManagePage />
-          </AdminLayout>
-        }
-      />
-      <Route
-        path="/admin/department/submissions"
-        element={
-          <AdminLayout>
-            <SubmissionHistoryPage />
-          </AdminLayout>
-        }
-      />
-      {/* Route for editing specific department sections (useful for super admin or direct link) */}
-      <Route
-        path="/admin/department/:departmentId/editor"
-        element={
-          <AdminLayout>
-            <DepartmentSectionsManager />
-          </AdminLayout>
-        }
-      />
+          {/* Department Admin */}
+          <Route path="/admin/department" element={<DepartmentAdminDashboard />} />
+          <Route path="/admin/department/profile" element={<DepartmentProfilePage />} />
+          <Route path="/admin/department/sections" element={<DepartmentSectionsManager />} />
+          <Route path="/admin/department/modules" element={<DepartmentModuleManagePage />} />
+          <Route path="/admin/department/submissions" element={<SubmissionHistoryPage />} />
+          <Route path="/admin/department/:departmentId/editor" element={<DepartmentSectionsManager />} />
+        </Route>
 
-      {/* Catch-all Fallback */}
-      <Route path="*" element={<Navigate to="/departments" replace />} />
-    </Routes>
+        {/* Catch-all Fallback */}
+        <Route path="*" element={<Navigate to="/departments" replace />} />
+      </Routes>
+    </Suspense>
   );
 }

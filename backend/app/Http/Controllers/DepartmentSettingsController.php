@@ -42,14 +42,18 @@ class DepartmentSettingsController extends Controller
 
     public function update(Request $request, Department $department)
     {
+        if ($request->user()?->role !== 'super_admin') {
+            abort(403, 'Only a Super Admin can save department settings directly. Submit changes for review instead.');
+        }
+
         $this->ensureAccess($request, $department);
 
         $payload = $request->validate([
             'website_title' => ['nullable', 'string', 'max:255'],
             'tagline' => ['nullable', 'string', 'max:255'],
-            'banner_title' => ['nullable', 'string', 'max:255'],
-            'banner_text' => ['nullable', 'string'],
-            'about_text' => ['nullable', 'string'],
+            'short_description' => ['nullable', 'string', 'max:1000'],
+            'description' => ['nullable', 'string'],
+            'hero_image' => ['nullable', 'string', 'max:2048'],
             'hod_name' => ['nullable', 'string', 'max:255'],
             'hod_designation' => ['nullable', 'string', 'max:255'],
             'hod_message' => ['nullable', 'string'],
@@ -62,9 +66,22 @@ class DepartmentSettingsController extends Controller
             'navigation' => ['nullable', 'array'],
         ]);
 
+        $heroImage = $payload['hero_image'] ?? null;
+        $departmentFields = array_intersect_key($payload, array_flip(['short_description', 'description']));
+        unset($payload['hero_image'], $payload['short_description'], $payload['description']);
+
         $settings = $department->settings()->firstOrCreate(['department_id' => $department->id]);
         $settings->fill($payload);
         $settings->save();
+
+        $departmentFields['hero_image'] = $heroImage;
+        if ($heroImage === null) {
+            unset($departmentFields['hero_image']);
+        }
+
+        if ($departmentFields) {
+            $department->update($departmentFields);
+        }
 
         return response()->json([
             'message' => 'Department settings saved successfully.',

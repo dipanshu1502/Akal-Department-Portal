@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, ArrowRight, BookOpen, Layers, Users, GraduationCap } from 'lucide-react';
+import { Search, ArrowRight, BookOpen } from 'lucide-react';
 import { getPublicDepartments, getPublicFaculties } from '../../services/api';
 import PageBreadcrumb from '../../components/university/PageBreadcrumb';
 
@@ -12,36 +12,58 @@ export default function DepartmentsPage() {
   const [selectedFaculty, setSelectedFaculty] = useState('all');
 
   useEffect(() => {
+    let cancelled = false;
     Promise.all([getPublicDepartments(), getPublicFaculties()])
       .then(([deptData, facData]) => {
+        if (cancelled) return;
         setDepartments(Array.isArray(deptData) ? deptData : deptData?.departments ?? []);
         setFaculties(Array.isArray(facData) ? facData : facData?.faculties ?? []);
       })
-      .catch((err) => console.error(err))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!cancelled) console.error(err);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const filteredDepartments = departments.filter((dept) => {
-    const matchesSearch =
-      !search ||
-      dept.name.toLowerCase().includes(search.toLowerCase()) ||
-      (dept.code && dept.code.toLowerCase().includes(search.toLowerCase())) ||
-      (dept.short_description && dept.short_description.toLowerCase().includes(search.toLowerCase()));
+  const filteredDepartments = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return departments.filter((dept) => {
+      const matchesSearch =
+        !query ||
+        dept.name.toLowerCase().includes(query) ||
+        (dept.code && dept.code.toLowerCase().includes(query)) ||
+        (dept.short_description && dept.short_description.toLowerCase().includes(query));
 
-    const matchesFaculty =
-      selectedFaculty === 'all' || String(dept.faculty_id) === String(selectedFaculty);
+      const matchesFaculty =
+        selectedFaculty === 'all' || String(dept.faculty_id) === String(selectedFaculty);
 
-    return matchesSearch && matchesFaculty;
-  });
+      return matchesSearch && matchesFaculty;
+    });
+  }, [departments, search, selectedFaculty]);
 
   // Group departments by faculty
-  const facultyGroups = faculties.map((faculty) => ({
-    ...faculty,
-    departments: filteredDepartments.filter((d) => d.faculty_id === faculty.id),
-  })).filter((group) => group.departments.length > 0);
+  const facultyGroups = useMemo(
+    () =>
+      faculties
+        .map((faculty) => ({
+          ...faculty,
+          departments: filteredDepartments.filter((d) => d.faculty_id === faculty.id),
+        }))
+        .filter((group) => group.departments.length > 0),
+    [faculties, filteredDepartments],
+  );
 
   // Departments without faculty
-  const ungrouped = filteredDepartments.filter((d) => !d.faculty_id);
+  const ungrouped = useMemo(
+    () => filteredDepartments.filter((d) => !d.faculty_id),
+    [filteredDepartments],
+  );
 
   return (
     <>
@@ -174,6 +196,7 @@ function DepartmentCard({ department, facultyName }) {
           src={department.hero_image || defaultImage}
           alt={department.name}
           loading="lazy"
+          decoding="async"
         />
         {department.code && <span className="dept-card-code">{department.code}</span>}
       </div>

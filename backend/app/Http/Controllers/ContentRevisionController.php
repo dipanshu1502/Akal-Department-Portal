@@ -8,8 +8,10 @@ use App\Department;
 use App\DepartmentSection;
 use App\DepartmentSetting;
 use App\Media;
+use App\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class ContentRevisionController extends Controller
 {
@@ -75,23 +77,45 @@ class ContentRevisionController extends Controller
             'status' => ['nullable', 'string', 'in:draft,pending'],
         ]);
 
+        if (($payload['model_type'] ?? 'section') === 'settings') {
+            if (! array_key_exists('short_description', $payload['payload']) && array_key_exists('banner_text', $payload['payload'])) {
+                $payload['payload']['short_description'] = $payload['payload']['banner_text'];
+            }
+            if (! array_key_exists('description', $payload['payload']) && array_key_exists('about_text', $payload['payload'])) {
+                $payload['payload']['description'] = $payload['payload']['about_text'];
+            }
+            Validator::make($payload['payload'], [
+                'short_description' => ['nullable', 'string', 'max:1000'],
+                'description' => ['nullable', 'string'],
+            ])->validate();
+            unset($payload['payload']['banner_title'], $payload['payload']['banner_text'], $payload['payload']['about_text']);
+        }
+
         // Check department access
         if ($user->role !== 'super_admin' && ! $user->departments()->where('departments.id', $payload['department_id'])->exists()) {
             abort(403, 'You are not assigned to this department.');
         }
 
         $status = $payload['status'] ?? 'pending';
+        $updatedPendingRevision = false;
 
-        $revision = DB::transaction(function () use ($payload, $status, $user) {
+        $revision = DB::transaction(function () use ($payload, $status, $user, &$updatedPendingRevision) {
             if (($payload['model_type'] ?? 'section') === 'settings' && $status === 'pending') {
                 $query = ContentRevision::query()
                     ->where('department_id', $payload['department_id'])
                     ->where('model_type', 'settings')
                     ->where('status', 'pending');
 
-                // Return the existing pending submission instead of creating duplicates.
                 $existing = $query->lockForUpdate()->latest()->first();
                 if ($existing) {
+                    $existing->update([
+                        'title' => $payload['title'],
+                        'payload' => $payload['payload'],
+                        'user_id' => $user->id,
+                        'submitted_at' => now(),
+                    ]);
+                    $updatedPendingRevision = true;
+
                     return $existing;
                 }
             }
@@ -108,25 +132,20 @@ class ContentRevisionController extends Controller
             ]);
         });
 
-
-        if (! $revision->wasRecentlyCreated) {
-            return response()->json([
-                'message' => 'A settings update is already pending review.',
-                'data' => $revision->load(['department', 'submitter']),
-            ]);
-        }
-
         ActivityLog::log(
-            'submitted_revision',
-            "Submitted revision: {$revision->title} for department: {$revision->department->name}",
+            $updatedPendingRevision ? 'updated_pending_revision' : 'submitted_revision',
+            ($updatedPendingRevision ? 'Updated pending revision: ' : 'Submitted revision: ')
+                ."{$revision->title} for department: {$revision->department->name}",
             $revision->department_id,
             $user->id
         );
 
         return response()->json([
-            'message' => 'Revision saved successfully.',
+            'message' => $updatedPendingRevision
+                ? 'Pending settings review updated successfully.'
+                : 'Revision saved successfully.',
             'data' => $revision->load(['department', 'submitter']),
-        ], 201);
+        ], $updatedPendingRevision ? 200 : 201);
     }
 
     public function approve(Request $request, ContentRevision $revision)
@@ -149,32 +168,7 @@ class ContentRevisionController extends Controller
             ]);
 
             if ($revision->model_type === 'settings') {
-                $settings = DepartmentSetting::firstOrCreate(['department_id' => $revision->department_id]);
-                $settings->update($revision->payload);
-
-                // A HOD photo uploaded through this profile is part of the same
-                // settings submission, so publish that referenced image with it.
-                $photoPath = $revision->payload['hod_photo'] ?? null;
-                if ($photoPath) {
-                    $photo = Media::where('department_id', $revision->department_id)
-                        ->where('file_path', $photoPath)
-                        ->where('media_type', 'image')
-                        ->whereIn('status', ['pending', 'approved'])
-                        ->first();
-
-                    if ($photo) {
-                        if ($photo->replaces_media_id) {
-                            $photo->replacement()->update(['status' => 'archived']);
-                        }
-                        $photo->update([
-                            'status' => 'published',
-                            'reviewer_id' => $user->id,
-                            'reviewed_at' => $approvedAt,
-                            'published_at' => $approvedAt,
-                            'review_comments' => 'Published with approved department profile settings.',
-                        ]);
-                    }
-                }
+                $this->applySettingsRevision($revision, $user, $approvedAt);
             }
         });
 
@@ -236,45 +230,45 @@ class ContentRevisionController extends Controller
         }
 
         $data = $revision->payload;
+        $publishedAt = now();
 
-        // Apply changes based on model_type
-        if ($revision->model_type === 'section') {
-            if ($revision->section_id && $section = DepartmentSection::find($revision->section_id)) {
-                $section->update([
-                    'title' => $data['title'] ?? $section->title,
-                    'subtitle' => $data['subtitle'] ?? $section->subtitle,
-                    'layout_type' => $data['layout_type'] ?? $section->layout_type,
-                    'content' => $data['content'] ?? $section->content,
-                    'settings' => $data['settings'] ?? $section->settings,
-                    'enabled' => $data['enabled'] ?? $section->enabled,
-                    'status' => 'published',
-                ]);
-            } else {
-                // Create new section
-                $maxOrder = DepartmentSection::where('department_id', $revision->department_id)->max('display_order') ?? 0;
-                $newSection = DepartmentSection::create([
-                    'department_id' => $revision->department_id,
-                    'title' => $data['title'] ?? $revision->title,
-                    'subtitle' => $data['subtitle'] ?? null,
-                    'layout_type' => $data['layout_type'] ?? 'text',
-                    'content' => $data['content'] ?? [],
-                    'settings' => $data['settings'] ?? [],
-                    'enabled' => $data['enabled'] ?? true,
-                    'status' => 'published',
-                    'display_order' => $maxOrder + 1,
-                ]);
-                $revision->update(['section_id' => $newSection->id]);
+        DB::transaction(function () use ($revision, $user, $data, $publishedAt) {
+            if ($revision->model_type === 'section') {
+                if ($revision->section_id && $section = DepartmentSection::find($revision->section_id)) {
+                    $section->update([
+                        'title' => $data['title'] ?? $section->title,
+                        'subtitle' => $data['subtitle'] ?? $section->subtitle,
+                        'layout_type' => $data['layout_type'] ?? $section->layout_type,
+                        'content' => $data['content'] ?? $section->content,
+                        'settings' => $data['settings'] ?? $section->settings,
+                        'enabled' => $data['enabled'] ?? $section->enabled,
+                        'status' => 'published',
+                    ]);
+                } else {
+                    $maxOrder = DepartmentSection::where('department_id', $revision->department_id)->max('display_order') ?? 0;
+                    $newSection = DepartmentSection::create([
+                        'department_id' => $revision->department_id,
+                        'title' => $data['title'] ?? $revision->title,
+                        'subtitle' => $data['subtitle'] ?? null,
+                        'layout_type' => $data['layout_type'] ?? 'text',
+                        'content' => $data['content'] ?? [],
+                        'settings' => $data['settings'] ?? [],
+                        'enabled' => $data['enabled'] ?? true,
+                        'status' => 'published',
+                        'display_order' => $maxOrder + 1,
+                    ]);
+                    $revision->update(['section_id' => $newSection->id]);
+                }
+            } elseif ($revision->model_type === 'settings') {
+                $this->applySettingsRevision($revision, $user, $publishedAt);
             }
-        } elseif ($revision->model_type === 'settings') {
-            $settings = DepartmentSetting::firstOrCreate(['department_id' => $revision->department_id]);
-            $settings->update($data);
-        }
 
-        $revision->update([
-            'status' => 'published',
-            'reviewer_id' => $user->id,
-            'published_at' => now(),
-        ]);
+            $revision->update([
+                'status' => 'published',
+                'reviewer_id' => $user->id,
+                'published_at' => $publishedAt,
+            ]);
+        });
 
         ActivityLog::log(
             'published_revision',
@@ -287,5 +281,55 @@ class ContentRevisionController extends Controller
             'message' => 'Revision successfully published to the live department website.',
             'data' => $revision->load(['department', 'section']),
         ]);
+    }
+
+    private function applySettingsRevision(ContentRevision $revision, User $user, \DateTimeInterface $publishedAt): void
+    {
+        $settings = DepartmentSetting::firstOrCreate(['department_id' => $revision->department_id]);
+        $payload = $revision->payload;
+        $heroImage = $payload['hero_image'] ?? null;
+        $departmentFields = array_intersect_key($payload, array_flip(['short_description', 'description']));
+        if (! array_key_exists('short_description', $departmentFields) && array_key_exists('banner_text', $payload)) {
+            $departmentFields['short_description'] = $payload['banner_text'];
+        }
+        if (! array_key_exists('description', $departmentFields) && array_key_exists('about_text', $payload)) {
+            $departmentFields['description'] = $payload['about_text'];
+        }
+        unset($payload['hero_image'], $payload['banner_title'], $payload['banner_text'], $payload['about_text'], $payload['short_description'], $payload['description']);
+        $settings->update($payload);
+
+        if ($heroImage !== null) {
+            $departmentFields['hero_image'] = $heroImage;
+        }
+
+        if ($departmentFields) {
+            $revision->department->update($departmentFields);
+        }
+
+        foreach (array_filter([
+            $revision->payload['hero_image'] ?? null,
+            $revision->payload['hod_photo'] ?? null,
+        ]) as $photoPath) {
+            $photo = Media::where('department_id', $revision->department_id)
+                ->where('file_path', $photoPath)
+                ->where('media_type', 'image')
+                ->whereIn('status', ['pending', 'approved'])
+                ->first();
+
+            if (! $photo) {
+                continue;
+            }
+
+            if ($photo->replaces_media_id) {
+                $photo->replacement()->update(['status' => 'archived']);
+            }
+            $photo->update([
+                'status' => 'published',
+                'reviewed_by' => $user->id,
+                'reviewed_at' => $publishedAt,
+                'published_at' => $publishedAt,
+                'review_comments' => 'Published with approved department profile settings.',
+            ]);
+        }
     }
 }

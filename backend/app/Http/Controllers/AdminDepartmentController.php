@@ -7,9 +7,13 @@ use App\ContentRevision;
 use App\Department;
 use App\Faculty;
 use App\FacultyMember;
+use App\Media;
+use App\MediaCategory;
 use App\Programme;
 use App\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class AdminDepartmentController extends Controller
@@ -113,8 +117,9 @@ class AdminDepartmentController extends Controller
             'faculty_id' => ['nullable', 'exists:faculties,id'],
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['required', 'string', 'max:255', Rule::unique('departments')],
+            'hero_image_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=6000,max_height=6000'],
             'code' => ['nullable', 'string', 'max:50'],
-            'short_description' => ['nullable', 'string', 'max:500'],
+            'short_description' => ['nullable', 'string', 'max:1000'],
             'description' => ['nullable', 'string'],
             'hero_image' => ['nullable', 'string'],
             'logo' => ['nullable', 'string'],
@@ -126,21 +131,64 @@ class AdminDepartmentController extends Controller
             'sort_order' => ['nullable', 'integer'],
         ]);
 
-        $department = Department::create($payload);
+        $heroImageFile = $payload['hero_image_file'] ?? null;
+        unset($payload['hero_image_file']);
 
-        // Create default settings
-        $department->settings()->create([
-            'website_title' => $department->name,
-            'tagline' => 'Department of ' . $department->name,
-            'primary_color' => '#087BB5',
-            'accent_color' => '#F9B900',
-        ]);
+        $storedPath = null;
+        try {
+            $department = DB::transaction(function () use ($payload, $heroImageFile, $user, &$storedPath) {
+                $department = Department::create($payload);
+
+                $department->settings()->create([
+                    'website_title' => $department->name,
+                    'tagline' => 'Department of ' . $department->name,
+                    'primary_color' => '#087BB5',
+                    'accent_color' => '#F9B900',
+                ]);
+
+                if ($heroImageFile) {
+                    $storedPath = $heroImageFile->store("departments/{$department->id}/images", 'public');
+                    $publishedAt = now();
+                    Media::create([
+                        'department_id' => $department->id,
+                        'uploaded_by' => $user->id,
+                        'category_id' => MediaCategory::query()
+                            ->whereNull('department_id')
+                            ->where('name', 'Homepage Banners')
+                            ->whereIn('media_type', ['image', 'both'])
+                            ->value('id'),
+                        'reviewed_by' => $user->id,
+                        'title' => $department->name . ' hero banner',
+                        'original_name' => basename($heroImageFile->getClientOriginalName()),
+                        'stored_name' => basename($storedPath),
+                        'file_path' => $storedPath,
+                        'mime_type' => $heroImageFile->getMimeType(),
+                        'extension' => strtolower($heroImageFile->getClientOriginalExtension()),
+                        'file_size' => $heroImageFile->getSize(),
+                        'media_type' => 'image',
+                        'alt_text' => $department->name,
+                        'status' => 'published',
+                        'reviewed_at' => $publishedAt,
+                        'published_at' => $publishedAt,
+                    ]);
+                    $department->update(['hero_image' => $storedPath]);
+                }
+
+                return $department->load(['faculty', 'settings']);
+            });
+        } catch (\Throwable $exception) {
+            if ($storedPath) {
+                Storage::disk('public')->delete($storedPath);
+            }
+
+            throw $exception;
+        }
 
         ActivityLog::log('created_department', "Super Admin created department: {$department->name}", $department->id, $user->id);
 
         return response()->json([
             'message' => 'Department created successfully.',
-            'data' => $department->load(['faculty', 'settings']),
+            'data' => $department,
         ], 201);
     }
 
@@ -178,7 +226,7 @@ class AdminDepartmentController extends Controller
             'name' => ['sometimes', 'string', 'max:255'],
             'slug' => ['sometimes', 'string', 'max:255', Rule::unique('departments')->ignore($department->id)],
             'code' => ['nullable', 'string', 'max:50'],
-            'short_description' => ['nullable', 'string', 'max:500'],
+            'short_description' => ['nullable', 'string', 'max:1000'],
             'description' => ['nullable', 'string'],
             'hero_image' => ['nullable', 'string'],
             'logo' => ['nullable', 'string'],
